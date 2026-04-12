@@ -20,7 +20,7 @@ def main():
 
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
     
-    messages=[{"role": "user", "content": args.p}],
+    messages=[{"role": "user", "content": args.p}]
 
     while True:
         chat = client.chat.completions.create(
