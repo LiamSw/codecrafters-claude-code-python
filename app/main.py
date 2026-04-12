@@ -1,6 +1,8 @@
 import argparse
 import os
 import sys
+import json
+from pathlib import Path
 
 from openai import OpenAI
 
@@ -46,8 +48,15 @@ def main():
     # You can use print statements as follows for debugging, they'll be visible when running tests.
     print("Logs from your program will appear here!", file=sys.stderr)
 
-    # TODO: Uncomment the following line to pass the first stage
-    print(chat.choices[0].message.content)
+    if chat.choices[0].message.tool_calls and len(chat.choices[0].message.tool_calls) > 0:
+        tool_call = chat.choices[0].message.tool_calls[0]
+        tool_name = tool_call.function.name
+        tool_param = json.loads(tool_call.function.arguments)
+        if tool_name == "Read":
+            if "file_path" not in tool_param: print(chat.choices[0].message.content)
+            else: print(Path(tool_param.get("file_path")).read_text())
+               
+    else: print(chat.choices[0].message.content)
 
 
 if __name__ == "__main__":
