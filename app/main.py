@@ -3,6 +3,7 @@ import os
 import sys
 import json
 from pathlib import Path
+import subprocess
 
 from openai import OpenAI
 
@@ -75,8 +76,24 @@ def main():
                     }
                     }
                 }
-                }  
-            ],
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "Bash",
+                    "description": "Execute a shell command",
+                    "parameters": {
+                    "type": "object",
+                    "required": ["command"],
+                    "properties": {
+                        "command": {
+                        "type": "string",
+                        "description": "The command to execute"
+                        }
+                    }
+                    }
+                }
+            }],
         )
         
         messages.append(chat.choices[0].message)
@@ -89,20 +106,36 @@ def main():
                 tool_name = tool_call.function.name
                 tool_param = json.loads(tool_call.function.arguments)
                 id = tool_call.id
-                try:
-                    file_path = Path(tool_param.get("file_path"))
-                
+                try:                
                     if tool_name == "Write":
+                        file_path = Path(tool_param.get("file_path"))
                         content = tool_param.get("content")
                         file_path.parent.mkdir(parents=True, exist_ok=True)
                         file_path.write_text(content)
                         
                         append_msg(id, "Success")
+                        
+                    elif tool_name == "Bash":
+                        command = tool_param.get("command")
+                        
+                        result = subprocess.run(
+                            command,
+                            shell=True, 
+                            capture_output=True, 
+                            text=True
+                        )
+                        
+                        output = result.stdout + result.stderr
+                        if output:
+                            append_msg(id, output)
+                        else: 
+                            append_msg(id, "No output for this command")
                     
                     elif tool_name == "Read":
-                        append_msg(id, Path(tool_param.get("file_path")).read_text())
+                        file_path = Path(tool_param.get("file_path"))
+                        append_msg(id, file_path.read_text())
                         
-                except:
+                except: 
                     append_msg(id, "Error")
             
         else: 
