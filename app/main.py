@@ -21,6 +21,18 @@ def main():
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
     
     messages=[{"role": "user", "content": args.p}]
+    
+    def error():
+        messages.append({"role": "tool", 
+                    "tool_call_id": tool_call.id, 
+                    "content": "Error"
+        })
+        
+    def append_msg(id, content):
+        messages.append({"role": "tool", 
+                    "tool_call_id": id, 
+                    "content": content
+        })
 
     while True:
         chat = client.chat.completions.create(
@@ -42,7 +54,29 @@ def main():
                     "required": ["file_path"]
                     }
                 }
-            }],
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "Write",
+                    "description": "Write content to a file",
+                    "parameters": {
+                    "type": "object",
+                    "required": ["file_path", "content"],
+                    "properties": {
+                        "file_path": {
+                        "type": "string",
+                        "description": "The path of the file to write to"
+                        },
+                        "content": {
+                        "type": "string",
+                        "description": "The content to write to the file"
+                        }
+                    }
+                    }
+                }
+                }  
+            ],
         )
         
         messages.append(chat.choices[0].message)
@@ -54,20 +88,23 @@ def main():
             for tool_call in chat.choices[0].message.tool_calls:
                 tool_name = tool_call.function.name
                 tool_param = json.loads(tool_call.function.arguments)
-                
+                id = tool_call.id
                 try:
-                    messages.append({
-                        "role": "tool",
-                        "tool_call_id": tool_call.id,
-                        "content": Path(tool_param.get("file_path")).read_text()
-                    })
-                except:
-                    messages.append("Error with the tool\n")
-            
-            # if tool_name == "Read":
-            #     if "file_path" not in tool_param: print(chat.choices[0].message.content)
-            #     else: print(Path(tool_param.get("file_path")).read_text())
+                    file_path = Path(tool_param.get("file_path"))
                 
+                    if tool_name == "Write":
+                        content = tool_param.get("content")
+                        file_path.parent.mkdir(parents=True, exist_ok=True)
+                        file_path.write_text(content)
+                        
+                        append_msg(id, "Success")
+                    
+                    elif tool_name == "Read":
+                        append_msg(id, Path(tool_param.get("file_path")).read_text())
+                        
+                except:
+                    append_msg(id, "Error")
+            
         else: 
             print(chat.choices[0].message.content)
             break
